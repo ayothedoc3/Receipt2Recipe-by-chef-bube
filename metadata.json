@@ -1,5 +1,7 @@
 {
   "name": "Receipt2Recipe by chef bube: AI Meal Planner",
   "description": "Transform your grocery receipts into personalized meal plans instantly. Upload a receipt, set your preferences, and our AI generates a week of custom recipes based on what you bought, tailored to your diet, skill, and time constraints.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [
+    "camera"
+  ]
 }

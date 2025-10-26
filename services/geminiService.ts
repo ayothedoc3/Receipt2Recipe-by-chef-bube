@@ -1,10 +1,12 @@
+
 import { GoogleGenAI, Type } from "@google/genai";
 import type { Preferences, MealPlan } from '../types';
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY as string });
+// FIX: Correctly initialize GoogleGenAI client as per guidelines.
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 export async function generateMealPlanFromReceipt(imageBase64: string, preferences: Preferences): Promise<MealPlan> {
-  // Step 1: Extract items directly. The validation is implicit: if no items are returned, the image is considered invalid.
+  // Step 1: Extract items from the receipt image.
   const extractionModel = 'gemini-2.5-flash';
   const extractionPrompt = `Analyze the provided image of a grocery receipt OR a grocery list.
 Your task is to identify and extract only the food items listed. The image might be a photo of a store receipt, a screenshot of a digital receipt, a picture of a handwritten list, or a typed list from a notes app.
@@ -38,24 +40,37 @@ If no food items can be found, respond with an empty "items" array, like this: {
         }
       }
     });
-    
-    const resultJson = JSON.parse(extractionResponse.text.trim());
 
-    if (!resultJson.items || resultJson.items.length === 0) {
-      throw new Error("The uploaded image does not appear to be a grocery receipt or list, or no food items could be identified. Please upload a clear photo.");
+    let resultJson;
+    try {
+        const cleanedText = extractionResponse.text.trim();
+        if (!cleanedText) {
+          throw new Error("The AI returned an empty response. Please try again.");
+        }
+        resultJson = JSON.parse(cleanedText);
+    } catch (parseError) {
+        console.error("Malformed JSON response from AI:", extractionResponse.text);
+        throw new Error("Could not understand the AI's analysis of the receipt. The format was incorrect. Please try again.");
+    }
+    
+    if (!resultJson.items || !Array.isArray(resultJson.items)) {
+        throw new Error("The AI response was missing the expected list of items. Please check the image and try again.");
+    }
+    
+    if (resultJson.items.length === 0) {
+      throw new Error("No food items could be identified on the receipt. Please try using a clearer image or a different grocery list.");
     }
     
     itemsList = resultJson.items.join(', ');
 
   } catch (error) {
     console.error("Error during receipt processing:", error);
-    if (error instanceof Error && error.message.includes("grocery receipt")) {
+    // If the error is one of our specific, user-friendly messages, just re-throw it.
+    if (error instanceof Error && (error.message.startsWith("No food items") || error.message.startsWith("Could not understand") || error.message.startsWith("The AI response was missing") || error.message.startsWith("The AI returned an empty"))) {
       throw error;
     }
-    if (error instanceof SyntaxError) {
-      throw new Error("Failed to analyze the receipt. The AI returned an invalid format.");
-    }
-    throw new Error("Failed to analyze the receipt. The image might be unclear or the AI is temporarily unavailable.");
+    // For other errors (e.g., network, API key issues), provide a more helpful general message.
+    throw new Error("An unexpected error occurred while analyzing the receipt. Please check your network connection and try again.");
   }
 
 

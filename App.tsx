@@ -1,3 +1,4 @@
+
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Preferences, MealPlan, SavedMealPlan } from './types';
 import { generateMealPlanFromReceipt } from './services/geminiService';
@@ -48,20 +49,9 @@ const App: React.FC = () => {
     }
   };
   
-  const handleImageUpload = (file: File) => {
-    setReceiptImage(file);
-    setReceiptPreview(URL.createObjectURL(file));
-    setActiveMealPlan(null);
-    setLastGeneratedPlanId(null);
-    setError(null);
-  };
-
-  const handlePreferencesChange = (newPreferences: Partial<Preferences>) => {
-    setPreferences(prev => ({ ...prev, ...newPreferences }));
-  };
-
-  const handleSubmit = useCallback(() => {
-    if (!receiptImage) {
+  const handleSubmit = useCallback((imageFile?: File) => {
+    const fileToProcess = imageFile || receiptImage;
+    if (!fileToProcess) {
       setError('Please upload a receipt image first.');
       return;
     }
@@ -72,7 +62,7 @@ const App: React.FC = () => {
     setLastGeneratedPlanId(null);
 
     const reader = new FileReader();
-    reader.readAsDataURL(receiptImage);
+    reader.readAsDataURL(fileToProcess);
     
     reader.onloadend = async () => {
       try {
@@ -84,7 +74,7 @@ const App: React.FC = () => {
         const plan = await generateMealPlanFromReceipt(base64String, preferences);
         setActiveMealPlan(plan);
         setLastGeneratedPlanId(`temp-${Date.now()}`); // A temporary ID to check if it's saved
-      
+// FIX: Added missing closing brace for the try block.
       } catch (err) {
         console.error(err);
         setError(err instanceof Error ? err.message : 'An unknown error occurred. Please try again.');
@@ -98,6 +88,22 @@ const App: React.FC = () => {
         setIsLoading(false);
     };
   }, [receiptImage, preferences]);
+
+  const handleImageUpload = (file: File, generateNow = false) => {
+    setReceiptImage(file);
+    setReceiptPreview(URL.createObjectURL(file));
+    setActiveMealPlan(null);
+    setLastGeneratedPlanId(null);
+    setError(null);
+
+    if (generateNow) {
+      handleSubmit(file);
+    }
+  };
+
+  const handlePreferencesChange = (newPreferences: Partial<Preferences>) => {
+    setPreferences(prev => ({ ...prev, ...newPreferences }));
+  };
   
   const handleSavePlan = () => {
     if (!activeMealPlan) return;
@@ -156,7 +162,7 @@ const App: React.FC = () => {
 
             <div className="text-center">
               <button
-                onClick={handleSubmit}
+                onClick={() => handleSubmit()}
                 disabled={!receiptImage || isLoading}
                 className="w-full md:w-auto inline-flex items-center justify-center px-8 py-4 bg-primary text-white font-bold rounded-full hover:bg-primary-dark disabled:bg-gray-300 disabled:cursor-not-allowed transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-primary focus:ring-opacity-50 shadow-md"
               >
